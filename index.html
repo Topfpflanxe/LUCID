@@ -80,7 +80,7 @@ float bw(float y,float m){float w=max(0.,1.-abs(y-m)/.25);return w*w*(3.-2.*w);}
 vec3 r2h(vec3 c){float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b)),d=mx-mn,l=(mx+mn)*.5,h=0.,s=d/(1.-abs(2.*l-1.)+1e-5);
  if(d>1e-5){if(mx==c.r)h=mod((c.g-c.b)/d,6.);else if(mx==c.g)h=(c.b-c.r)/d+2.;else h=(c.r-c.g)/d+4.;}return vec3(h*60.,s,l);}
 vec3 h2r(vec3 v){float C=(1.-abs(2.*v.z-1.))*v.y;vec3 k=clamp(abs(mod(v.x/60.+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.);return v.z+C*(k-.5);}
-vec3 cg(float h,float s,float l){return (h2r(vec3(h,1.,.5))-.5)*s/100.*.35+l/100.*.12;}
+vec3 cg(float h,float s,float l){return (h2r(vec3(h,1.,.5))-.5)*s/100.*.8+l/100.*.12;}
 float nz(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(nz(i),nz(i+vec2(1.,0.)),f.x),mix(nz(i+vec2(0.,1.)),nz(i+vec2(1.)),f.x),f.y);}
 `;
@@ -144,7 +144,7 @@ float mv(float t,float x,float y,float s,float e,float f,float r,float v,float l
  return v>.5?1.-m:m;}
 vec3 loc(vec3 c,vec3 raw,float m,float ex,float co,float hi,float sh,float te,float ti,float sa,float wh,float bk,float tx,float cl,float sp,float nr,float dz){
  if(m<=0.)return c;
- vec3 l=dec(c)*exp2(ex*m);float t=te/100.*m,n=ti/100.*m;l*=vec3(1.+.35*t+.08*n,1.-.25*n,1.-.35*t+.08*n);c=enc(l);
+ vec3 l=dec(c)*exp2(ex*m);float t=te/100.*m,n=ti/100.*m;l*=vec3(1.+.7*t+.08*n,1.-.25*n,1.-.7*t+.08*n);c=enc(l);
  float y=Y(c),yc=clamp(y,0.,1.);
  float dl=m*(co/100.*.18*sin(6.2832*(yc-.5))+sh/100.*.35*(1.-smoothstep(.05,.6,yc))+hi/100.*.35*smoothstep(.4,.95,yc)+wh/100.*.25*smoothstep(.65,1.,yc)+bk/100.*.2*(1.-smoothstep(0.,.35,yc)));
  c=(c+.02)*max(0.,(y+dl+.02)/(y+.02))-.02;
@@ -162,7 +162,7 @@ void main(){
  ${SP}
  vec3 c=dec(raw)*exp2(u_exposure);
  float t=u_temperature/100.,n=u_tint/100.;
- c*=vec3(1.+.35*t+.08*n,1.-.25*n,1.-.35*t+.08*n);
+ c*=vec3(1.+.7*t+.08*n,1.-.25*n,1.-.7*t+.08*n);
  c=enc(c);
  c+=u_texture/100.*1.2*(raw-S(1.5));
  float y0=clamp(Y(c),0.,1.);
@@ -211,7 +211,7 @@ class CPURenderer{
  setSource(s){this.s=s}
  render(a,w,h){const c=this.c;c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(this.s,0,0,w,h);
   const D=x.getImageData(0,0,w,h),p=D.data,e=2**a.exposure,t=a.temperature/100,n=a.tint/100;
-  const mr=(1+.35*t+.08*n)*e,mg=(1-.25*n)*e,mb=(1-.35*t+.08*n)*e;
+  const mr=(1+.7*t+.08*n)*e,mg=(1-.25*n)*e,mb=(1-.7*t+.08*n)*e;
   for(let i=0;i<p.length;i+=4){
    let r=ENC(LUT[p[i]]*mr),g=ENC(LUT[p[i+1]]*mg),b=ENC(LUT[p[i+2]]*mb);
    const d=a.dehaze/100;
@@ -374,5 +374,22 @@ $('exp').onclick=()=>{if(!bmp)return;
   resetCurves();for(const c of CH){const P=o.curves&&o.curves[c];if(Array.isArray(P)&&P.length>=2&&P.every(q=>q.length===2&&q.every(Number.isFinite))&&P.every((q,i)=>!i||q[0]>P[i-1][0]))curves[c]=P}
   brushData.fill(0);if(typeof o.brush==='string'){const t=atob(o.brush);if(t.length===brushData.length)for(let i=0;i<t.length;i++)brushData[i]=t.charCodeAt(i)}
   bdirty=true;syncAll();cdone();schedule()}catch(x){alert('Projektdatei ungültig: '+x.message)}e.target.value=''}}
+/* Presets: nur Look-Einstellungen + Kurven (ohne Crop/Transform/Masken/Retusche/Brush), localStorage + Datei-Export */
+{const isP=k=>!/^(crop|angle$|tVert|tHorz|tRot|tAspect|tScale|tX|tY|maskPrev|m\d_|p\d_)/.test(k),SK='lucid_presets';
+ const ld=()=>{try{return JSON.parse(localStorage.getItem(SK))||{}}catch(e){return{}}},sv=o=>{try{localStorage.setItem(SK,JSON.stringify(o))}catch(e){alert('Speichern im Browser nicht möglich – nutze Export.')}};
+ const okC=P=>Array.isArray(P)&&P.length>=2&&P.every(q=>Array.isArray(q)&&q.length===2&&q.every(Number.isFinite))&&P.every((q,i)=>!i||q[0]>P[i-1][0]);
+ const mk=()=>({adj:Object.fromEntries(KEYS.filter(isP).map(k=>[k,adj[k]])),curves:JSON.parse(JSON.stringify(curves))});
+ const apply=p=>{for(const k of KEYS)if(isP(k))adj[k]=typeof p.adj[k]==='number'&&isFinite(p.adj[k])?clampAdj(k,p.adj[k]):DEF[k];resetCurves();for(const c of CH)if(p.curves&&okC(p.curves[c]))curves[c]=p.curves[c];syncAll();cdone();schedule()};
+ const h=document.createElement('h3'),row=document.createElement('div'),sel=document.createElement('select'),fi=document.createElement('input');h.textContent='Presets';fi.type='file';fi.accept='.json';fi.hidden=true;
+ sel.style.cssText='max-width:160px;padding:6px;background:var(--pn);color:var(--tx);border:1px solid var(--bd);border-radius:6px';
+ const fill=(n)=>{const P=ld();sel.innerHTML='';for(const k of Object.keys(P).sort()){const o=document.createElement('option');o.textContent=k;sel.append(o)}if(n)sel.value=n};
+ const btn=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;row.append(b)};row.append(sel);
+ btn('Anwenden',()=>{const p=ld()[sel.value];if(p)apply(p)});
+ btn('Speichern',()=>{const n=(prompt('Preset-Name:')||'').trim();if(!n)return;const P=ld();if(P[n]&&!confirm('„'+n+'“ überschreiben?'))return;P[n]=mk();sv(P);fill(n)});
+ btn('Löschen',()=>{const n=sel.value,P=ld();if(n&&confirm('„'+n+'“ löschen?')){delete P[n];sv(P);fill()}});
+ btn('Export ↓',()=>{const n=sel.value||'preset',b=new Blob([JSON.stringify({lucidPreset:1,name:n,...(ld()[sel.value]||mk())})],{type:'application/json'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download=n.replace(/[^\w-]+/g,'_')+'.lucid-preset.json';l.click();setTimeout(()=>URL.revokeObjectURL(u),2000)});
+ btn('Import ↑',()=>fi.click());
+ fi.onchange=async e=>{try{const o=JSON.parse(await e.target.files[0].text());if(!o.lucidPreset||!o.adj)throw new Error('kein LUCID-Preset');const n=String(o.name||e.target.files[0].name).slice(0,60),P=ld();P[n]={adj:o.adj,curves:o.curves};sv(P);fill(n);apply(P[n])}catch(x){alert('Preset ungültig: '+x.message)}e.target.value=''};
+ row.append(fi);fill();ctl.prepend(h,row)}
 clearImage();
 </script></body></html>
